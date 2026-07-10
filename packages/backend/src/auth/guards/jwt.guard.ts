@@ -1,5 +1,11 @@
-import { Injectable, ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import {
+  ExecutionContext,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+
+import { AuthenticatedUser } from '../interfaces/authenticated-request.interface';
 
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
@@ -7,10 +13,19 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     return super.canActivate(context);
   }
 
-  handleRequest(err, user, info) {
+  handleRequest<TUser = AuthenticatedUser>(
+    err: unknown,
+    user: TUser | false,
+  ): TUser {
     if (err || !user) {
-      throw err || new UnauthorizedException('Invalid or missing token');
+      throw (
+        (err instanceof Error ? err : undefined) ??
+        new UnauthorizedException(
+          'Token invalido o ausente.',
+        )
+      );
     }
+
     return user;
   }
 }

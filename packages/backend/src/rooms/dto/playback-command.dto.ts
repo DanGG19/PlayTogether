@@ -1,29 +1,22 @@
 import { Type } from 'class-transformer';
 import {
-  IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
-  IsString,
   IsUUID,
-  MaxLength,
   Min,
 } from 'class-validator';
 
-export class PlaybackControlDto {
+export class PlaybackCommandDto {
   @IsUUID()
   roomId!: string;
 
-  @IsBoolean()
-  isPlaying!: boolean;
+  @IsIn(['play', 'pause', 'seek', 'next', 'previous'])
+  action!: 'play' | 'pause' | 'seek' | 'next' | 'previous';
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
   position?: number;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  trackUri?: string;
 }
