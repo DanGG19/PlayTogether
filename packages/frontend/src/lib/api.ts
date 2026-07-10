@@ -1,19 +1,37 @@
 import type { AuthUser } from '@/types/auth';
 
-const rawApiUrl =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:3001';
+function getRequiredPublicUrl(
+  envName: string,
+  value: string | undefined,
+): string {
+  if (!value?.trim()) {
+    throw new Error(
+      `${envName} debe estar configurada para ejecutar Music Room.`,
+    );
+  }
 
-export const API_URL = rawApiUrl.replace(/\/$/, '');
+  return value.trim().replace(/\/$/, '');
+}
+
+export const API_URL = getRequiredPublicUrl(
+  'NEXT_PUBLIC_API_URL',
+  process.env.NEXT_PUBLIC_API_URL,
+);
 
 interface ApiErrorResponse {
   message?: string | string[];
   error?: string;
 }
 
+interface ExchangeAuthCodeResponse {
+  accessToken: string;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
+    public readonly retryAfterMs: number | null = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -31,6 +49,22 @@ function getResponseMessage(
   return responseBody.message ?? responseBody.error ?? fallback;
 }
 
+async function parseApiError(
+  response: Response,
+  fallback: string,
+): Promise<ApiError> {
+  let message = fallback;
+
+  try {
+    const body = (await response.json()) as ApiErrorResponse;
+    message = getResponseMessage(body, fallback);
+  } catch {
+    // La respuesta no contenia JSON.
+  }
+
+  return new ApiError(message, response.status);
+}
+
 export async function getCurrentUser(
   token: string,
 ): Promise<AuthUser> {
@@ -44,21 +78,36 @@ export async function getCurrentUser(
   });
 
   if (!response.ok) {
-    const fallback = `Error al obtener el usuario (${response.status}).`;
-
-    let message = fallback;
-
-    try {
-      const body = (await response.json()) as ApiErrorResponse;
-      message = getResponseMessage(body, fallback);
-    } catch {
-      // La respuesta no contenía JSON.
-    }
-
-    throw new ApiError(message, response.status);
+    throw await parseApiError(
+      response,
+      `Error al obtener el usuario (${response.status}).`,
+    );
   }
 
   return (await response.json()) as AuthUser;
+}
+
+export async function exchangeAuthCode(
+  code: string,
+): Promise<ExchangeAuthCodeResponse> {
+  const response = await fetch(`${API_URL}/auth/exchange`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ code }),
+    cache: 'no-store',
+  });
+
+  if (!response.ok) {
+    throw await parseApiError(
+      response,
+      `Error al completar la autenticacion (${response.status}).`,
+    );
+  }
+
+  return (await response.json()) as ExchangeAuthCodeResponse;
 }
 
 export function getErrorMessage(error: unknown): string {
@@ -66,5 +115,5 @@ export function getErrorMessage(error: unknown): string {
     return error.message;
   }
 
-  return 'Ocurrió un error inesperado.';
+  return 'Ocurrio un error inesperado.';
 }

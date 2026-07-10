@@ -10,33 +10,58 @@ import type {
   ServerToClientEvents,
 } from '@/types/room';
 
-const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL ??
-  'http://127.0.0.1:3001'
-).replace(/\/$/, '');
+const ROOMS_NAMESPACE = '/rooms';
 
-const ROOMS_NAMESPACE = `${API_URL}/rooms`;
+function getRequiredPublicUrl(
+  envName: string,
+  value: string | undefined,
+): string {
+  if (!value?.trim()) {
+    throw new Error(
+      `${envName} debe estar configurada para conectar a Music Room.`,
+    );
+  }
+
+  return value.trim().replace(/\/$/, '');
+}
+
+const WS_URL = getRequiredPublicUrl(
+  'NEXT_PUBLIC_WS_URL',
+  process.env.NEXT_PUBLIC_WS_URL,
+);
+
+export function getSocketServerUrl(): string {
+  return WS_URL;
+}
+
+export function getRoomsNamespaceUrl(): string {
+  const socketServerUrl = getSocketServerUrl();
+
+  return socketServerUrl.endsWith(ROOMS_NAMESPACE)
+    ? socketServerUrl
+    : `${socketServerUrl}${ROOMS_NAMESPACE}`;
+}
 
 export const roomSocket: Socket<
   ServerToClientEvents,
   ClientToServerEvents
-> = io(ROOMS_NAMESPACE, {
+> = io(getRoomsNamespaceUrl(), {
   autoConnect: false,
   withCredentials: true,
+  transports: ['websocket', 'polling'],
 });
 
 interface SocketCredentials {
   token: string;
-  userId: string;
 }
 
-export function connectRoomSocket(
-  token: string,
-  userId: string,
-): void {
+export function connectRoomSocket(token: string): void {
+  if (!token) {
+    return;
+  }
+
   const credentials: SocketCredentials = {
     token,
-    userId,
   };
 
   roomSocket.auth = credentials;

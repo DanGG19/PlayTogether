@@ -13,6 +13,10 @@ import {
 } from 'next/navigation';
 
 import { LoadingScreen } from '@/components/LoadingScreen';
+import {
+  exchangeAuthCode,
+  getErrorMessage,
+} from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 
 function CallbackContent() {
@@ -28,7 +32,7 @@ function CallbackContent() {
     (state) => state.completeSpotifyLogin,
   );
 
-  const token = searchParams.get('token');
+  const code = searchParams.get('code');
   const spotifyError = searchParams.get('error');
 
   useEffect(() => {
@@ -39,40 +43,45 @@ function CallbackContent() {
     processedRef.current = true;
 
     if (spotifyError) {
-      setErrorMessage(
-        `Spotify rechazó la autorización: ${spotifyError}`,
-      );
+      queueMicrotask(() => {
+        setErrorMessage(
+          `Spotify rechazo la autorizacion: ${spotifyError}`,
+        );
+      });
       return;
     }
 
-    if (!token) {
-      setErrorMessage(
-        'No se recibió el token de autenticación.',
-      );
+    if (!code) {
+      queueMicrotask(() => {
+        setErrorMessage(
+          'No se recibio el codigo temporal de autenticacion.',
+        );
+      });
       return;
     }
 
-    void completeSpotifyLogin(token)
+    void exchangeAuthCode(code)
+      .then(({ accessToken }) =>
+        completeSpotifyLogin(accessToken),
+      )
       .then(() => {
         router.replace('/dashboard');
       })
-      .catch(() => {
-        setErrorMessage(
-          'No fue posible completar el inicio de sesión.',
-        );
+      .catch((error: unknown) => {
+        setErrorMessage(getErrorMessage(error));
       });
   }, [
+    code,
     completeSpotifyLogin,
     router,
     spotifyError,
-    token,
   ]);
 
   if (errorMessage) {
     return (
       <section className="rounded-3xl border border-red-500/20 bg-zinc-900 p-8 text-center shadow-2xl">
         <h1 className="text-xl font-semibold">
-          Error de autenticación
+          Error de autenticacion
         </h1>
 
         <p className="mt-3 text-sm text-zinc-400">
@@ -98,7 +107,7 @@ export default function CallbackPage() {
   return (
     <Suspense
       fallback={
-        <LoadingScreen message="Procesando autenticación..." />
+        <LoadingScreen message="Procesando autenticacion..." />
       }
     >
       <CallbackContent />
