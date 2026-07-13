@@ -6,7 +6,9 @@ import {
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthModule } from './auth/auth.module';
+import { ROOM_ENTITIES } from './rooms/entities';
 import { RoomsModule } from './rooms/rooms.module';
+import { SpotifyModule } from './spotify/spotify.module';
 import { User } from './users/user.entity';
 import { UsersModule } from './users/users.module';
 
@@ -28,14 +30,16 @@ import { UsersModule } from './users/users.module';
           'DATABASE_URL',
         ),
         synchronize:
-          configService.get<string>('NODE_ENV') !==
-          'production',
-        entities: [User],
+          configService.get<string>(
+            'TYPEORM_SYNCHRONIZE',
+          ) === 'true',
+        entities: [User, ...ROOM_ENTITIES],
       }),
     }),
 
     UsersModule,
     AuthModule,
+    SpotifyModule,
     RoomsModule,
   ],
 })

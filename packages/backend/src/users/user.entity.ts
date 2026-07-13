@@ -49,18 +49,21 @@ export class User {
   @Column({
     type: 'text',
     nullable: true,
+    select: false,
   })
   accessToken!: string | null;
 
   @Column({
     type: 'text',
     nullable: true,
+    select: false,
   })
   refreshToken!: string | null;
 
   @Column({
     type: 'timestamptz',
     nullable: true,
+    select: false,
   })
   tokenExpiresAt!: Date | null;
 

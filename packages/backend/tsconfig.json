@@ -12,6 +12,8 @@
     "rootDir": "./src",
     "outDir": "./dist",
 
+    "types": ["node"],
+
     "incremental": true,
     "skipLibCheck": true,
     "strict": true,

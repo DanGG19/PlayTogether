@@ -12,5 +12,5 @@ export class AddToQueueDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)
-  trackUri!: string;
+  trackInput!: string;
 }

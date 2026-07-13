@@ -1,12 +1,25 @@
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
+import {
+  Logger,
+  ValidationPipe,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ValidationPipe } from '@nestjs/common';
+import cookieParser from 'cookie-parser';
+
+import { AppModule } from './app.module';
+import { parseCorsOrigins } from './config/cors';
+import { CorsSocketIoAdapter } from './config/socket-io.adapter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
-  const port = configService.get<number>('PORT') || 3001;
+  const logger = new Logger('Bootstrap');
+  const port = configService.get<number>('PORT') ?? 3001;
+  const corsOrigins = parseCorsOrigins(
+    configService.get<string>('CORS_ORIGIN'),
+  );
+
+  app.use(cookieParser());
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -17,11 +30,16 @@ async function bootstrap() {
   );
 
   app.enableCors({
-    origin: configService.get('CORS_ORIGIN') || 'http://localhost:3000',
+    origin: corsOrigins,
     credentials: true,
   });
 
+  app.useWebSocketAdapter(
+    new CorsSocketIoAdapter(app, corsOrigins),
+  );
+
   await app.listen(port);
-  console.log(`Backend running on http://localhost:${port}`);
+  logger.log(`Backend disponible en http://localhost:${port}`);
 }
-bootstrap();
+
+void bootstrap();
